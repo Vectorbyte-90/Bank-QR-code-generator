@@ -1,16 +1,12 @@
 import io
 import json
-import pandas as pd
 import qrcode
 import streamlit as st
 
 BANK_DIRECTORY = {
-    "Prime Commercial Bank Ltd.": {
-        "bankCode": "PCBLNPKA",
-        "bankCodeCIPS": "2101",
-    },
-    # Add remaining NCHL member banks as needed:
-    # "Nabil Bank Ltd.": {"bankCode": "NARBNPKA", "bankCodeCIPS": ""},
+    "Prime Commercial Bank Ltd.": "PCBLNPKA",
+    # Add remaining banks as needed:
+    # "Nabil Bank Ltd.": "NARBNPKA",
 }
 
 DEFAULT_ACCOUNT = {
@@ -43,31 +39,9 @@ st.set_page_config(page_title="Bank Account QR Generator", page_icon="📱", lay
 st.title("Bank Account QR Code Generator")
 st.caption("Generates a JSON-encoded QR code PNG from bank account details.")
 
-# --- Home Page: CIPS Code Reference ---
-with st.expander("Bank CIPS Code Reference (Home Page Directory)", expanded=True):
-    search_query = st.text_input(
-        "Filter banks by name or code",
-        placeholder="e.g. Prime or 2101",
-    ).strip().lower()
-    rows = [
-        {
-            "Bank": name,
-            "SWIFT / Bank Code": meta["bankCode"],
-            "CIPS Code": meta["bankCodeCIPS"],
-        }
-        for name, meta in BANK_DIRECTORY.items()
-        if not search_query
-        or search_query in name.lower()
-        or search_query in meta["bankCode"].lower()
-        or search_query in meta["bankCodeCIPS"].lower()
-    ]
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-
-# --- Generator Form ---
 bank_options = list(BANK_DIRECTORY.keys()) + ["Custom / Other"]
-selected_bank = st.selectbox("Select Bank (auto-fills bankCode & CIPS)", bank_options, index=0)
-
-preset = BANK_DIRECTORY.get(selected_bank, {"bankCode": "", "bankCodeCIPS": ""})
+selected_bank = st.selectbox("Select Bank (auto-fills bankCode)", bank_options, index=0)
+default_bank_code = BANK_DIRECTORY.get(selected_bank, "")
 
 with st.form("qr_form"):
     col1, col2 = st.columns(2)
@@ -76,7 +50,7 @@ with st.form("qr_form"):
         account_name = st.text_input("accountName", value=DEFAULT_ACCOUNT["accountName"]).strip()
         account_type = st.text_input("accountType", value=DEFAULT_ACCOUNT["accountType"]).strip()
     with col2:
-        bank_code = st.text_input("bankCode", value=preset["bankCode"]).strip()
+        bank_code = st.text_input("bankCode", value=default_bank_code).strip()
         filename = st.text_input(
             "Output filename",
             value=f"qr_{account_number or 'account'}.png",
@@ -93,7 +67,6 @@ if submitted:
         "accountName": account_name,
         "bankCode": bank_code,
         "accountType": account_type,
-        "bankCodeCIPS": preset["bankCodeCIPS"],
     }
 
     png_buffer, payload, version = build_qr_image(data)
