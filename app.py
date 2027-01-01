@@ -1,26 +1,53 @@
-import io
+#!/usr/bin/env python3
+"""
+Bank Account QR Code Generator
+-------------------------------
+Generates a QR code image from bank account details as a JSON payload.
+
+Usage:
+    python generate_bank_qr.py
+
+    You'll be prompted for each field. Press Enter to keep the default
+    (shown in brackets) if you're generating the same account again.
+
+Requirements:
+    pip install qrcode[pil]
+"""
+
 import json
 import qrcode
-import streamlit as st
+import os
 
-BANK_DIRECTORY = {
-    "Prime Commercial Bank Ltd.": "PCBLNPKA",
-    # Add remaining banks as needed:
-    # "Nabil Bank Ltd.": "NARBNPKA",
-}
-
-DEFAULT_ACCOUNT = {
+# Edit these defaults to match your most commonly used account,
+# so you can just hit Enter through the prompts next time.
+DEFAULTS = {
     "accountNumber": "1234",
     "accountName": "abcd",
+    "bankCode": "PCBLNPKA",
     "accountType": "CURRENT ACCOUNT NPR",
 }
 
+# Order matters for consistent output; edit if your source format differs.
+FIELD_ORDER = ["accountNumber", "accountName", "bankCode", "accountType"]
 
-def build_qr_image(data: dict):
+
+def prompt_field(field_name, default_value):
+    user_input = input(f"{field_name} [{default_value}]: ").strip()
+    return user_input if user_input else default_value
+
+
+def build_payload():
+    data = {}
+    for field in FIELD_ORDER:
+        data[field] = prompt_field(field, DEFAULTS.get(field, ""))
+    return data
+
+
+def generate_qr(data, output_path):
     payload = json.dumps(data, separators=(",", ":"))
 
     qr = qrcode.QRCode(
-        version=None,
+        version=None,  # auto-size based on payload length
         error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=10,
         border=4,
@@ -29,53 +56,31 @@ def build_qr_image(data: dict):
     qr.make(fit=True)
 
     img = qr.make_image(fill_color="black", back_color="white")
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    return buf, payload, qr.version
+    img.save(output_path)
+
+    return payload, qr.version
 
 
-st.set_page_config(page_title="Bank Account QR Generator", page_icon="📱", layout="wide")
-st.title("Bank Account QR Code Generator")
-st.caption("Generates a JSON-encoded QR code PNG from bank account details.")
+def main():
+    print("=== Bank Account QR Code Generator ===\n")
+    data = build_payload()
 
-bank_options = list(BANK_DIRECTORY.keys()) + ["Custom / Other"]
-selected_bank = st.selectbox("Select Bank (auto-fills bankCode)", bank_options, index=0)
-default_bank_code = BANK_DIRECTORY.get(selected_bank, "")
+    # Auto-name the output file based on account number, avoid overwriting
+    default_filename = f"qr_{data.get('accountNumber', 'account')}.png"
+    output_name = input(f"\nOutput filename [{default_filename}]: ").strip() or default_filename
+    if not output_name.lower().endswith(".png"):
+        output_name += ".png"
 
-with st.form("qr_form"):
-    col1, col2 = st.columns(2)
-    with col1:
-        account_number = st.text_input("accountNumber", value=DEFAULT_ACCOUNT["accountNumber"]).strip()
-        account_name = st.text_input("accountName", value=DEFAULT_ACCOUNT["accountName"]).strip()
-        account_type = st.text_input("accountType", value=DEFAULT_ACCOUNT["accountType"]).strip()
-    with col2:
-        bank_code = st.text_input("bankCode", value=default_bank_code).strip()
-        filename = st.text_input(
-            "Output filename",
-            value=f"qr_{account_number or 'account'}.png",
-        ).strip()
+    output_path = os.path.join(os.getcwd(), output_name)
 
-    submitted = st.form_submit_button("Generate QR Code")
+    payload, version = generate_qr(data, output_path)
 
-if submitted:
-    if not filename.lower().endswith(".png"):
-        filename += ".png"
+    print("\n--- Done ---")
+    print(f"Payload : {payload}")
+    print(f"QR version used: {version}")
+    print(f"Saved to: {output_path}")
 
-    data = {
-        "accountNumber": account_number,
-        "accountName": account_name,
-        "bankCode": bank_code,
-        "accountType": account_type,
-    }
 
-    png_buffer, payload, version = build_qr_image(data)
-
-    st.image(png_buffer, caption=f"QR v{version}", width=300)
-    st.code(payload, language="json")
-    st.download_button(
-        label="Download QR PNG",
-        data=png_buffer.getvalue(),
-        file_name=filename,
-        mime="image/png",
-    )
+if __name__ == "__main__":
+    main()
+```[cite: 1]
